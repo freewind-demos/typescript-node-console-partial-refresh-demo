@@ -77,13 +77,10 @@ function wrapByWidth(
   width: number,
 ): string[] {
   const chars = Array.from(input);
-  const lines: string[] = [];
-
-  for (let i = 0; i < chars.length; i += width) {
-    lines.push(chars.slice(i, i + width).join(""));
-  }
-
-  return lines;
+  return Array.from(
+    { length: Math.ceil(chars.length / width) },
+    (_, index) => chars.slice(index * width, (index + 1) * width).join(""),
+  );
 }
 ```
 
@@ -106,22 +103,16 @@ function buildFrames(
   lineCount: number,
 ): string[][] {
   const flat = lines.join("");
-  const frames: string[][] = [];
+  return Array.from({ length: flat.length + 1 }, (_, count) => {
+    const chars = Array.from(flat.slice(0, count));
 
-  for (let count = 0; count <= flat.length; count += 1) {
-    const visible = flat.slice(0, count);
-    const chars = Array.from(visible);
-    const frameLines: string[] = [];
-
-    for (let i = 0; i < lineCount; i += 1) {
-      const line = chars.slice(i * lineWidth, (i + 1) * lineWidth).join("");
-      frameLines.push(line.padEnd(lineWidth, " "));
-    }
-
-    frames.push(frameLines);
-  }
-
-  return frames;
+    return Array.from({ length: lineCount }, (_, index) =>
+      chars
+        .slice(index * lineWidth, (index + 1) * lineWidth)
+        .join("")
+        .padEnd(lineWidth, " "),
+    );
+  });
 }
 ```
 

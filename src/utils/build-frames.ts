@@ -6,22 +6,16 @@ export function buildFrames(
   // 把所有行拼平后，逐字截取，生成完整动画帧序列。
   // 每一帧仍然保持“二维行数组”结构，便于直接按行渲染。
   const flat = lines.join("");
-  const frames: string[][] = [];
+  return Array.from({ length: flat.length + 1 }, (_, count) => {
+    const chars = Array.from(flat.slice(0, count));
 
-  for (let count = 0; count <= flat.length; count += 1) {
-    const visible = flat.slice(0, count);
-    const chars = Array.from(visible);
-    const frameLines: string[] = [];
-
-    for (let i = 0; i < lineCount; i += 1) {
+    return Array.from({ length: lineCount }, (_, index) =>
       // 每行不足 lineWidth 时右侧补空格。
       // 这样旧字符会被新帧完整覆盖，不会出现半行残影。
-      const line = chars.slice(i * lineWidth, (i + 1) * lineWidth).join("");
-      frameLines.push(line.padEnd(lineWidth, " "));
-    }
-
-    frames.push(frameLines);
-  }
-
-  return frames;
+      chars
+        .slice(index * lineWidth, (index + 1) * lineWidth)
+        .join("")
+        .padEnd(lineWidth, " "),
+    );
+  });
 }
