@@ -4,14 +4,14 @@ const sentence =
   "终端局部刷新最关键的不是重画得快，而是只改真正变化的那几行，这样信息稳定、闪烁更少、观察成本也更低。";
 
 const textWidth = 18;
-const textHeight = 5;
-const textLines = wrapByWidth(sentence, textWidth, textHeight);
+const textLines = wrapByWidth(sentence, textWidth);
+const textHeight = textLines.length;
 const textFrames = buildFrames(textLines);
 const titleRow = 0;
 const helpRow = 1;
 const textLabelRow = 3;
 const textTop = 4;
-const clockLabelRow = textTop + textHeight + 2;
+const clockLabelRow = textTop + textHeight;
 const clockTop = clockLabelRow + 1;
 
 let frameIndex = 0;
@@ -83,7 +83,6 @@ function writeLine(row: number, content: string) {
 function wrapByWidth(
   input: string,
   width: number,
-  lineCount: number,
 ): string[] {
   const chars = Array.from(input);
   const lines: string[] = [];
@@ -92,11 +91,7 @@ function wrapByWidth(
     lines.push(chars.slice(i, i + width).join(""));
   }
 
-  while (lines.length < lineCount) {
-    lines.push("");
-  }
-
-  return lines.slice(0, lineCount);
+  return lines;
 }
 
 function buildFrames(lines: string[]): string[][] {
