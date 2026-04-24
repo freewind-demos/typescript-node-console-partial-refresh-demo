@@ -76,17 +76,16 @@ function wrapByWidth(
   input: string,
   width: number,
 ): string[] {
-  const chars = Array.from(input);
-  return Array.from(
-    { length: Math.ceil(chars.length / width) },
-    (_, index) => chars.slice(index * width, (index + 1) * width).join(""),
-  );
+  const chars = [...input];
+  return new Array(Math.ceil(chars.length / width))
+    .fill("")
+    .map((_, index) => chars.slice(index * width, (index + 1) * width).join(""));
 }
 ```
 
 这段代码的作用：
 
-- `Array.from(input)`：按字符拆分字符串
+- `[...input]`：按字符拆分字符串
 - 每 `width` 个字符切成一行
 - 返回一个字符串数组，后面可直接按行渲染
 
@@ -102,12 +101,12 @@ function buildFrames(
   lineWidth: number,
   lineCount: number,
 ): string[][] {
-  const flat = lines.join("");
-  return Array.from({ length: flat.length + 1 }, (_, count) => {
-    const chars = Array.from(flat.slice(0, count));
+  const chars = [...lines.join("")];
+  return new Array(chars.length + 1).fill("").map((_, count) => {
+    const visibleChars = chars.slice(0, count);
 
-    return Array.from({ length: lineCount }, (_, index) =>
-      chars
+    return new Array(lineCount).fill("").map((_, index) =>
+      visibleChars
         .slice(index * lineWidth, (index + 1) * lineWidth)
         .join("")
         .padEnd(lineWidth, " "),
