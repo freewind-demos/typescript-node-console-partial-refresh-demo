@@ -8,6 +8,7 @@ const sentence =
 // A 区每行最多显示 18 个字符。
 // 这里按“字符数”而不是终端真实列宽处理，目的是让 demo 逻辑简单、稳定、易读。
 const textWidth = 18;
+const separatorLine = "------------------------------";
 
 // 先把整句切成目标行，再预生成所有动画帧。
 // 例如：
@@ -16,7 +17,7 @@ const textWidth = 18;
 // - 第 N 帧：显示前 N 个字
 const textLines = wrapByWidth(sentence, textWidth);
 const textHeight = textLines.length;
-const textFrames = buildFrames(textLines);
+const textFrames = buildFrames(textLines, textWidth, textHeight);
 
 // 终端布局基准坐标。
 // 采用固定行号 + 局部重绘，避免整屏刷新导致闪烁。
@@ -24,6 +25,12 @@ const titleRow = 0;
 const helpRow = 1;
 const textLabelRow = 3;
 const textTop = 4;
+
+type ClockLayout = {
+  separatorRow: number;
+  labelRow: number;
+  contentRow: number;
+};
 
 // 当前播放到哪一帧。
 let frameIndex = 0;
@@ -40,16 +47,10 @@ let clockTimer: NodeJS.Timeout | undefined;
 // - B 区的位置要根据它动态下移
 let visibleTextLineCount = 0;
 
-// B 区相关行号。
-// 它们不是固定值，而是随着 A 区当前可见行数实时变化。
-// 布局关系：
-// A 内容
-// 分隔线
-// B 标题
-// B 时间内容
-let separatorRow = -1;
-let clockLabelRow = -1;
-let clockTop = -1;
+// B 区当前布局。
+// 这里只保留“当前结果”这个状态；
+// 布局计算本身交给纯函数，根据参数现算。
+let clockLayout: ClockLayout | undefined;
 
 // 打开按键事件，支持 Ctrl+C 平滑退出。
 readline.emitKeypressEvents(process.stdin);
@@ -109,24 +110,20 @@ function drawTextFrame(index: number) {
   // 当前帧可能只显示 1 行，也可能显示 2/3/...行。
   // 先算出 A 区当前实际占用了多少行，再同步 B 区位置。
   const nextVisibleTextLineCount = getVisibleLineCount(lines);
-  syncClockPosition(nextVisibleTextLineCount);
+  const nextClockLayout = getClockLayout(textTop, nextVisibleTextLineCount);
 
-  // 只重绘当前真正可见的 A 区内容。
-  // 这样不会把 B 区所在区域误清空。
-  for (let offset = 0; offset < nextVisibleTextLineCount; offset += 1) {
-    writeLine(textTop + offset, `  ${lines[offset]}`);
+  if (!isSameClockLayout(clockLayout, nextClockLayout)) {
+    clearClockSection(writeLine, clockLayout);
+    clockLayout = nextClockLayout;
   }
 
-  // 如果上一帧比当前帧显示的行更多，需要把多余旧行清掉。
-  // 例如动画从多行状态回到第 0 帧时，旧字符不能残留。
-  for (
-    let offset = nextVisibleTextLineCount;
-    offset < visibleTextLineCount;
-    offset += 1
-  ) {
-    writeLine(textTop + offset, "");
-  }
-
+  renderTextLines(
+    writeLine,
+    textTop,
+    lines,
+    nextVisibleTextLineCount,
+    visibleTextLineCount,
+  );
   visibleTextLineCount = nextVisibleTextLineCount;
 }
 
@@ -139,10 +136,7 @@ function drawClock() {
 
   // 分隔线、B 标题、B 内容一起视为 B 区。
   // 这样位置变化后，只要重画一次 B 区，界面就能恢复稳定。
-  writeLine(separatorRow, "------------------------------");
-  writeLine(clockLabelRow, "区域 B: 当前时间，每秒更新");
-  writeLine(clockTop, `  ${timeText}`);
-  writeLine(clockTop + 1, "  仅这一小块按秒重绘");
+  renderClockSection(writeLine, clockLayout, separatorLine, timeText);
 }
 
 function writeLine(row: number, content: string) {
@@ -170,7 +164,11 @@ function wrapByWidth(
   return lines;
 }
 
-function buildFrames(lines: string[]): string[][] {
+function buildFrames(
+  lines: string[],
+  lineWidth: number,
+  lineCount: number,
+): string[][] {
   // 把所有行拼平后，逐字截取，生成完整动画帧序列。
   // 每一帧仍然保持“二维行数组”结构，便于直接按行渲染。
   const flat = lines.join("");
@@ -181,11 +179,11 @@ function buildFrames(lines: string[]): string[][] {
     const chars = Array.from(visible);
     const frameLines: string[] = [];
 
-    for (let i = 0; i < textHeight; i += 1) {
+    for (let i = 0; i < lineCount; i += 1) {
       // 每行不足 textWidth 时右侧补空格。
       // 这样旧字符会被新帧完整覆盖，不会出现半行残影。
-      const line = chars.slice(i * textWidth, (i + 1) * textWidth).join("");
-      frameLines.push(line.padEnd(textWidth, " "));
+      const line = chars.slice(i * lineWidth, (i + 1) * lineWidth).join("");
+      frameLines.push(line.padEnd(lineWidth, " "));
     }
 
     frames.push(frameLines);
@@ -194,25 +192,38 @@ function buildFrames(lines: string[]): string[][] {
   return frames;
 }
 
-function syncClockPosition(nextVisibleTextLineCount: number): boolean {
+function getClockLayout(
+  textStartRow: number,
+  visibleLineCount: number,
+): ClockLayout {
   // B 区位置始终贴着 A 区当前可见内容：
   // A 内容最后一行之后放分隔线
   // 分隔线之后放 B 标题
   // 再下一行放 B 时间
-  const nextSeparatorRow = textTop + nextVisibleTextLineCount;
-  const nextClockLabelRow = nextSeparatorRow + 1;
-  const nextClockTop = nextClockLabelRow + 1;
+  const separatorRow = textStartRow + visibleLineCount;
+  const labelRow = separatorRow + 1;
+  const contentRow = labelRow + 1;
 
-  if (nextClockLabelRow === clockLabelRow) {
+  return {
+    separatorRow,
+    labelRow,
+    contentRow,
+  };
+}
+
+function isSameClockLayout(
+  left: ClockLayout | undefined,
+  right: ClockLayout,
+): boolean {
+  if (!left) {
     return false;
   }
 
-  // 位置变化时，先把旧 B 区擦掉，再更新新坐标。
-  clearClockSection();
-  separatorRow = nextSeparatorRow;
-  clockLabelRow = nextClockLabelRow;
-  clockTop = nextClockTop;
-  return true;
+  return (
+    left.separatorRow === right.separatorRow &&
+    left.labelRow === right.labelRow &&
+    left.contentRow === right.contentRow
+  );
 }
 
 function getVisibleLineCount(lines: string[]): number {
@@ -228,17 +239,56 @@ function getVisibleLineCount(lines: string[]): number {
   return 1;
 }
 
-function clearClockSection() {
+function renderTextLines(
+  write: typeof writeLine,
+  startRow: number,
+  lines: string[],
+  nextVisibleLineCount: number,
+  prevVisibleLineCount: number,
+) {
+  // 只重绘当前真正可见的 A 区内容。
+  // 这样不会把 B 区所在区域误清空。
+  for (let offset = 0; offset < nextVisibleLineCount; offset += 1) {
+    write(startRow + offset, `  ${lines[offset]}`);
+  }
+
+  // 如果上一帧比当前帧显示的行更多，需要把多余旧行清掉。
+  // 例如动画从多行状态回到第 0 帧时，旧字符不能残留。
+  for (let offset = nextVisibleLineCount; offset < prevVisibleLineCount; offset += 1) {
+    write(startRow + offset, "");
+  }
+}
+
+function renderClockSection(
+  write: typeof writeLine,
+  layout: ClockLayout | undefined,
+  separator: string,
+  timeText: string,
+) {
+  if (!layout) {
+    return;
+  }
+
+  write(layout.separatorRow, separator);
+  write(layout.labelRow, "区域 B: 当前时间，每秒更新");
+  write(layout.contentRow, `  ${timeText}`);
+  write(layout.contentRow + 1, "  仅这一小块按秒重绘");
+}
+
+function clearClockSection(
+  write: typeof writeLine,
+  layout: ClockLayout | undefined,
+) {
   // 初始状态下 B 区还没有坐标，直接跳过。
-  if (separatorRow < 0) {
+  if (!layout) {
     return;
   }
 
   // 清掉旧分隔线、旧标题、旧时间内容。
-  writeLine(separatorRow, "");
-  writeLine(clockLabelRow, "");
-  writeLine(clockTop, "");
-  writeLine(clockTop + 1, "");
+  write(layout.separatorRow, "");
+  write(layout.labelRow, "");
+  write(layout.contentRow, "");
+  write(layout.contentRow + 1, "");
 }
 
 function shutdown() {
@@ -253,9 +303,10 @@ function shutdown() {
 
   // 清理 B 区，恢复光标显示，并把光标移到较下方安全位置。
   // 否则退出后 shell 提示符可能落在动画区域里。
-  clearClockSection();
-  writeLine(clockTop + 3, "");
-  readline.cursorTo(process.stdout, 0, clockTop + 3);
+  clearClockSection(writeLine, clockLayout);
+  const exitRow = clockLayout ? clockLayout.contentRow + 3 : textTop + textHeight + 4;
+  writeLine(exitRow, "");
+  readline.cursorTo(process.stdout, 0, exitRow);
   process.stdout.write("\x1b[?25h");
 
   if (process.stdin.isTTY) {
