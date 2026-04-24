@@ -7,11 +7,9 @@ const SENTENCE =
   "终端局部刷新最关键的不是重画得快，而是只改真正变化的那几行，这样信息稳定、闪烁更少、观察成本也更低。";
 
 const textChars = [...SENTENCE];
-const totalTextFrameCount = textChars.length + 1;
 
 let currentLines: string[] = [];
 let displayedTextEndIndex = 0;
-let displayedText = "";
 let timeText = getTime();
 
 let textTimer: NodeJS.Timeout | undefined;
@@ -20,6 +18,8 @@ let clockTimer: NodeJS.Timeout | undefined;
 main();
 
 function main() {
+  let displayedText = "";
+
   readline.emitKeypressEvents(process.stdin);
   if (process.stdin.isTTY) {
     process.stdin.setRawMode(true);
@@ -35,24 +35,24 @@ function main() {
   process.stdout.write("\x1b[2J");
   process.stdout.write("\x1b[H");
 
-  redraw();
+  redraw(displayedText);
 
   textTimer = setInterval(() => {
-    displayedTextEndIndex = (displayedTextEndIndex + 1) % totalTextFrameCount;
+    displayedTextEndIndex = (displayedTextEndIndex + 1) % (textChars.length + 1);
     displayedText = textChars.slice(0, displayedTextEndIndex).join("");
-    redraw();
+    redraw(displayedText);
   }, 100);
 
   clockTimer = setInterval(() => {
     timeText = getTime();
-    redraw();
+    redraw(displayedText);
   }, 1000);
 
   process.on("SIGINT", shutdown);
   process.on("SIGTERM", shutdown);
 }
 
-function redraw(): void {
+function redraw(displayedText: string): void {
   drawLines(calculateLines(displayedText, TEXT_WIDTH, timeText));
 }
 
