@@ -1,8 +1,10 @@
 import readline from "node:readline";
-import {
-  buildFrames,
-  wrapByWidth,
-} from "./terminal-helpers.js";
+import { buildFrames } from "./utils/build-frames.js";
+import type { ClockLayout } from "./utils/clock-layout.js";
+import { getClockLayout } from "./utils/get-clock-layout.js";
+import { getVisibleLineCount } from "./utils/get-visible-line-count.js";
+import { isSameClockLayout } from "./utils/is-same-clock-layout.js";
+import { wrapByWidth } from "./utils/wrap-by-width.js";
 
 // 预置的长句。
 // A 区会把它按固定宽度拆成多行，再做“逐字出现”的动画。
@@ -29,12 +31,6 @@ const titleRow = 0;
 const helpRow = 1;
 const textLabelRow = 3;
 const textTop = 4;
-
-type ClockLayout = {
-  separatorRow: number;
-  labelRow: number;
-  contentRow: number;
-};
 
 // 当前播放到哪一帧。
 let frameIndex = 0;
@@ -141,53 +137,6 @@ function drawClock() {
   // 分隔线、B 标题、B 内容一起视为 B 区。
   // 这样位置变化后，只要重画一次 B 区，界面就能恢复稳定。
   renderClockSection(writeLine, clockLayout, separatorLine, timeText);
-}
-
-function getVisibleLineCount(lines: string[]): number {
-  // 从后往前找最后一个非空行。
-  // 这样能知道当前帧的 A 区真正占了几行。
-  for (let i = lines.length - 1; i >= 0; i -= 1) {
-    if (lines[i].trimEnd() !== "") {
-      return i + 1;
-    }
-  }
-
-  // 至少按 1 行处理，保证分隔线/B 区不会顶到 A 标题上。
-  return 1;
-}
-
-function getClockLayout(
-  textStartRow: number,
-  visibleLineCount: number,
-): ClockLayout {
-  // B 区位置始终贴着 A 区当前可见内容：
-  // A 内容最后一行之后放分隔线
-  // 分隔线之后放 B 标题
-  // 再下一行放 B 时间
-  const separatorRow = textStartRow + visibleLineCount;
-  const labelRow = separatorRow + 1;
-  const contentRow = labelRow + 1;
-
-  return {
-    separatorRow,
-    labelRow,
-    contentRow,
-  };
-}
-
-function isSameClockLayout(
-  left: ClockLayout | undefined,
-  right: ClockLayout,
-): boolean {
-  if (!left) {
-    return false;
-  }
-
-  return (
-    left.separatorRow === right.separatorRow &&
-    left.labelRow === right.labelRow &&
-    left.contentRow === right.contentRow
-  );
 }
 
 function renderTextLines(

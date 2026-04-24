@@ -100,7 +100,11 @@ A 区不是运行时临时拼字符串，而是先生成所有帧。
 代码：
 
 ```ts
-function buildFrames(lines: string[]): string[][] {
+function buildFrames(
+  lines: string[],
+  lineWidth: number,
+  lineCount: number,
+): string[][] {
   const flat = lines.join("");
   const frames: string[][] = [];
 
@@ -109,9 +113,9 @@ function buildFrames(lines: string[]): string[][] {
     const chars = Array.from(visible);
     const frameLines: string[] = [];
 
-    for (let i = 0; i < lines.length; i += 1) {
-      const line = chars.slice(i * textWidth, (i + 1) * textWidth).join("");
-      frameLines.push(line.padEnd(textWidth, " "));
+    for (let i = 0; i < lineCount; i += 1) {
+      const line = chars.slice(i * lineWidth, (i + 1) * lineWidth).join("");
+      frameLines.push(line.padEnd(lineWidth, " "));
     }
 
     frames.push(frameLines);
@@ -170,7 +174,7 @@ function getClockLayout(
 当前实现拆成两处：
 
 - `src/index.ts`：demo 专属 state、布局、渲染、退出流程
-- `src/terminal-helpers.ts`：仅保留 `wrapByWidth`、`buildFrames` 两个通用纯 fn
+- `src/utils/*.ts`：纯小 fn 放 `utils/`，且一文件一 fn；共享 type 单独放 `src/utils/clock-layout.ts`
 
 这样文档不再复制整份源码，避免示例和真实实现漂移。
 
