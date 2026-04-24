@@ -52,50 +52,54 @@ let visibleTextLineCount = 0;
 // 布局计算本身交给纯函数，根据参数现算。
 let clockLayout: ClockLayout | undefined;
 
-// 打开按键事件，支持 Ctrl+C 平滑退出。
-readline.emitKeypressEvents(process.stdin);
-if (process.stdin.isTTY) {
-  process.stdin.setRawMode(true);
-  process.stdin.resume();
-  process.stdin.on("keypress", (_, key) => {
-    if (key.ctrl && key.name === "c") {
-      shutdown();
-    }
-  });
-}
+main();
 
-// 初始化终端状态：
-// - 隐藏光标，避免闪动
-// - 清空屏幕
-// - 光标回到左上角
-process.stdout.write("\x1b[?25l");
-process.stdout.write("\x1b[2J");
-process.stdout.write("\x1b[H");
+function main() {
+  // 把启动顺序收进入口函数，阅读时先看主流程。
+  readline.emitKeypressEvents(process.stdin);
+  if (process.stdin.isTTY) {
+    process.stdin.setRawMode(true);
+    process.stdin.resume();
+    process.stdin.on("keypress", (_, key) => {
+      if (key.ctrl && key.name === "c") {
+        shutdown();
+      }
+    });
+  }
 
-// 先画静态布局，再画首帧内容。
-drawLayout();
-drawTextFrame(frameIndex);
-drawClock();
+  // 初始化终端状态：
+  // - 隐藏光标，避免闪动
+  // - 清空屏幕
+  // - 光标回到左上角
+  process.stdout.write("\x1b[?25l");
+  process.stdout.write("\x1b[2J");
+  process.stdout.write("\x1b[H");
 
-// A 区每 100ms 前进 1 帧。
-// 注意顺序：
-// 1. 先画 A 区
-// 2. 再画 B 区
-// 因为 A 区变化可能导致 B 区位置变化，必须让 B 最后覆盖到正确位置。
-textTimer = setInterval(() => {
-  frameIndex = (frameIndex + 1) % textFrames.length;
+  // 先画静态布局，再画首帧内容。
+  drawLayout();
   drawTextFrame(frameIndex);
   drawClock();
-}, 100);
 
-// B 区每秒重绘一次当前时间。
-clockTimer = setInterval(() => {
-  drawClock();
-}, 1000);
+  // A 区每 100ms 前进 1 帧。
+  // 注意顺序：
+  // 1. 先画 A 区
+  // 2. 再画 B 区
+  // 因为 A 区变化可能导致 B 区位置变化，必须让 B 最后覆盖到正确位置。
+  textTimer = setInterval(() => {
+    frameIndex = (frameIndex + 1) % textFrames.length;
+    drawTextFrame(frameIndex);
+    drawClock();
+  }, 100);
 
-// 处理系统信号，保证异常中断时也能恢复终端状态。
-process.on("SIGINT", shutdown);
-process.on("SIGTERM", shutdown);
+  // B 区每秒重绘一次当前时间。
+  clockTimer = setInterval(() => {
+    drawClock();
+  }, 1000);
+
+  // 处理系统信号，保证异常中断时也能恢复终端状态。
+  process.on("SIGINT", shutdown);
+  process.on("SIGTERM", shutdown);
+}
 
 function drawLayout() {
   // 这里只画稳定不变的静态标题。
