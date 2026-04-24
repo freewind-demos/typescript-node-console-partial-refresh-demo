@@ -10,14 +10,14 @@ const sentence =
 const textWidth = 18;
 const separatorLine = "------------------------------";
 
-// 先把整句切成目标行，再预生成所有动画帧。
+// 只保留按需计算当前帧所需的最小数据。
 // 例如：
 // - 第 0 帧：一个字都不显示
 // - 第 1 帧：显示 1 个字
 // - 第 N 帧：显示前 N 个字
-const textAnimation = buildTextAnimation(sentence, textWidth);
-const textHeight = textAnimation.lineCount;
-const textFrames = textAnimation.frames;
+const textChars = [...sentence];
+const textHeight = Math.max(1, Math.ceil(textChars.length / textWidth));
+const totalTextFrameCount = textChars.length + 1;
 
 // 终端布局基准坐标。
 // 采用固定行号 + 局部重绘，避免整屏刷新导致闪烁。
@@ -86,7 +86,7 @@ function main() {
   // 2. 再画 B 区
   // 因为 A 区变化可能导致 B 区位置变化，必须让 B 最后覆盖到正确位置。
   textTimer = setInterval(() => {
-    frameIndex = (frameIndex + 1) % textFrames.length;
+    frameIndex = (frameIndex + 1) % totalTextFrameCount;
     drawTextFrame(frameIndex);
     drawClock();
   }, 100);
@@ -109,7 +109,13 @@ function drawLayout() {
 }
 
 function drawTextFrame(index: number) {
-  const lines = textFrames[index];
+  const visibleChars = textChars.slice(0, index);
+  const lines = new Array(textHeight).fill("").map((_, lineIndex) =>
+    visibleChars
+      .slice(lineIndex * textWidth, (lineIndex + 1) * textWidth)
+      .join("")
+      .padEnd(textWidth, " "),
+  );
 
   // 当前帧可能只显示 1 行，也可能显示 2/3/...行。
   // 先算出 A 区当前实际占用了多少行，再同步 B 区位置。
@@ -141,28 +147,6 @@ function drawClock() {
   // 分隔线、B 标题、B 内容一起视为 B 区。
   // 这样位置变化后，只要重画一次 B 区，界面就能恢复稳定。
   renderClockSection(writeLine, clockLayout, separatorLine, timeText);
-}
-
-function buildTextAnimation(input: string, lineWidth: number) {
-  // 这一段总是成对出现：先按宽度分行，再生成逐字动画帧。
-  // 合在一起更接近调用点，也少一次文件跳转。
-  const chars = [...input];
-  const lineCount = Math.max(1, Math.ceil(chars.length / lineWidth));
-  const frames = new Array(chars.length + 1).fill("").map((_, count) => {
-    const visibleChars = chars.slice(0, count);
-
-    return new Array(lineCount).fill("").map((_, index) =>
-      visibleChars
-        .slice(index * lineWidth, (index + 1) * lineWidth)
-        .join("")
-        .padEnd(lineWidth, " "),
-    );
-  });
-
-  return {
-    lineCount,
-    frames,
-  };
 }
 
 function getVisibleLineCount(lines: string[]): number {

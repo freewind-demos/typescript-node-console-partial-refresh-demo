@@ -67,37 +67,26 @@ function writeLine(row: number, content: string) {
 
 ### 第二部分：把长句拆成多行
 
-为了让 A 区能按多行显示，并且按逐字动画播放，直接在一处完成“分行 + 生成帧”。
+为了让 A 区能按多行显示，并且避免提前算整套帧，当前实现只保留字符数组和总行数，在渲染当前帧时现算。
 
 代码：
 
 ```ts
-function buildTextAnimation(
-  input: string,
-  lineWidth: number,
-) {
-  const chars = [...input];
-  const lineCount = Math.max(1, Math.ceil(chars.length / lineWidth));
-  const frames = new Array(chars.length + 1).fill("").map((_, count) => {
-    const visibleChars = chars.slice(0, count);
-
-    return new Array(lineCount).fill("").map((_, index) =>
-      visibleChars
-        .slice(index * lineWidth, (index + 1) * lineWidth)
-        .join("")
-        .padEnd(lineWidth, " "),
-    );
-  });
-
-  return { lineCount, frames };
+function drawTextFrame(index: number) {
+  const visibleChars = textChars.slice(0, index);
+  const lines = new Array(textHeight).fill("").map((_, lineIndex) =>
+    visibleChars
+      .slice(lineIndex * textWidth, (lineIndex + 1) * textWidth)
+      .join("")
+      .padEnd(textWidth, " "),
+  );
 }
 ```
 
 这段代码的作用：
 
-- 先按固定宽度决定一共几行
-- 从 `0` 个字开始，逐步增加到全部字符
-- 每一步都重新切回多行结构
+- 只截取当前帧真正可见的字符
+- 每次重绘时再切回多行结构
 - `padEnd` 用空格补齐，避免旧字符残留
 
 这样每 `100ms` 只要切换到下一帧即可。
@@ -142,14 +131,14 @@ function getClockLayout(
 当前实现拆成两处：
 
 - `src/index.ts`：demo 专属 state、布局、渲染、退出流程
-- 文本动画准备逻辑已收回 `src/index.ts`，因为它们总是成对出现，拆开反而增加理解成本
+- 文本动画逻辑已收回 `src/index.ts`，并改成按需计算当前帧，避免提前生成整套数据
 
 这样文档不再复制整份源码，避免示例和真实实现漂移。
 
 完整流程：
 
 1. 启动时先清屏、隐藏光标、画静态标题
-2. 把长句切成多行，再预生成逐字动画帧
+2. 保留长句字符数组和总行数，在需要时现算当前帧
 3. A 区每 `100ms` 切到下一帧，只重绘当前可见行
 4. 每次 A 区变化时，现算 B 区布局；坐标变了才清旧区域
 5. B 区每秒重绘一次当前时间
@@ -168,7 +157,7 @@ function getClockLayout(
 
 所以代码里最重要的不是动画，不是时间，而是 `writeLine()`。它决定了“局部刷新”这件事能成立。先把光标移到某一行，再把该行清空，再写入新内容，这样旧内容就被原位替换了。
 
-A 区看起来像流式输出，其实不是边算边拼，而是先把整句拆行，再提前生成所有帧。这样做的好处是逻辑很直：第 `n` 帧就是“前 `n` 个字可见”，渲染时只拿 `textFrames[n]` 画出来即可。
+A 区看起来像流式输出，现在也确实是按当前帧现算：第 `n` 帧就是“前 `n` 个字可见”，渲染时只切当前这一次需要显示的多行内容。
 
 真正容易出 bug 的地方在 A 和 B 的相对位置。因为 A 一开始可能只显示 1 行，过一会儿会变成 2 行、3 行，所以 B 不能写死在固定坐标。这个 Demo 里让 B 始终跟着 A 当前“真正可见”的行数走：A 显示几行，分隔线和 B 就放到几行之后。
 
