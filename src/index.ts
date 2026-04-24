@@ -15,6 +15,7 @@ const textTop = 4;
 let frameIndex = 0;
 let textTimer: NodeJS.Timeout | undefined;
 let clockTimer: NodeJS.Timeout | undefined;
+let visibleTextLineCount = 0;
 let separatorRow = -1;
 let clockLabelRow = -1;
 let clockTop = -1;
@@ -40,11 +41,8 @@ drawClock();
 
 textTimer = setInterval(() => {
   frameIndex = (frameIndex + 1) % textFrames.length;
-  const moved = drawTextFrame(frameIndex);
-
-  if (moved) {
-    drawClock();
-  }
+  drawTextFrame(frameIndex);
+  drawClock();
 }, 100);
 
 clockTimer = setInterval(() => {
@@ -62,12 +60,22 @@ function drawLayout() {
 
 function drawTextFrame(index: number) {
   const lines = textFrames[index];
+  const nextVisibleTextLineCount = getVisibleLineCount(lines);
+  syncClockPosition(nextVisibleTextLineCount);
 
-  for (let offset = 0; offset < textHeight; offset += 1) {
+  for (let offset = 0; offset < nextVisibleTextLineCount; offset += 1) {
     writeLine(textTop + offset, `  ${lines[offset]}`);
   }
 
-  return syncClockPosition(lines);
+  for (
+    let offset = nextVisibleTextLineCount;
+    offset < visibleTextLineCount;
+    offset += 1
+  ) {
+    writeLine(textTop + offset, "");
+  }
+
+  visibleTextLineCount = nextVisibleTextLineCount;
 }
 
 function drawClock() {
@@ -122,8 +130,8 @@ function buildFrames(lines: string[]): string[][] {
   return frames;
 }
 
-function syncClockPosition(lines: string[]): boolean {
-  const nextSeparatorRow = textTop + getVisibleLineCount(lines);
+function syncClockPosition(nextVisibleTextLineCount: number): boolean {
+  const nextSeparatorRow = textTop + nextVisibleTextLineCount;
   const nextClockLabelRow = nextSeparatorRow + 1;
   const nextClockTop = nextClockLabelRow + 1;
 
