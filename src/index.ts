@@ -15,6 +15,7 @@ const textTop = 4;
 let frameIndex = 0;
 let textTimer: NodeJS.Timeout | undefined;
 let clockTimer: NodeJS.Timeout | undefined;
+let separatorRow = -1;
 let clockLabelRow = -1;
 let clockTop = -1;
 
@@ -75,6 +76,7 @@ function drawClock() {
     hour12: false,
   });
 
+  writeLine(separatorRow, "------------------------------");
   writeLine(clockLabelRow, "区域 B: 当前时间，每秒更新");
   writeLine(clockTop, `  ${timeText}`);
   writeLine(clockTop + 1, "  仅这一小块按秒重绘");
@@ -121,7 +123,8 @@ function buildFrames(lines: string[]): string[][] {
 }
 
 function syncClockPosition(lines: string[]): boolean {
-  const nextClockLabelRow = textTop + getVisibleLineCount(lines);
+  const nextSeparatorRow = textTop + getVisibleLineCount(lines);
+  const nextClockLabelRow = nextSeparatorRow + 1;
   const nextClockTop = nextClockLabelRow + 1;
 
   if (nextClockLabelRow === clockLabelRow) {
@@ -129,6 +132,7 @@ function syncClockPosition(lines: string[]): boolean {
   }
 
   clearClockSection();
+  separatorRow = nextSeparatorRow;
   clockLabelRow = nextClockLabelRow;
   clockTop = nextClockTop;
   return true;
@@ -145,10 +149,11 @@ function getVisibleLineCount(lines: string[]): number {
 }
 
 function clearClockSection() {
-  if (clockLabelRow < 0) {
+  if (separatorRow < 0) {
     return;
   }
 
+  writeLine(separatorRow, "");
   writeLine(clockLabelRow, "");
   writeLine(clockTop, "");
   writeLine(clockTop + 1, "");
