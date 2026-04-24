@@ -11,12 +11,12 @@ const titleRow = 0;
 const helpRow = 1;
 const textLabelRow = 3;
 const textTop = 4;
-const clockLabelRow = textTop + textHeight;
-const clockTop = clockLabelRow + 1;
 
 let frameIndex = 0;
 let textTimer: NodeJS.Timeout | undefined;
 let clockTimer: NodeJS.Timeout | undefined;
+let clockLabelRow = -1;
+let clockTop = -1;
 
 readline.emitKeypressEvents(process.stdin);
 if (process.stdin.isTTY) {
@@ -39,7 +39,11 @@ drawClock();
 
 textTimer = setInterval(() => {
   frameIndex = (frameIndex + 1) % textFrames.length;
-  drawTextFrame(frameIndex);
+  const moved = drawTextFrame(frameIndex);
+
+  if (moved) {
+    drawClock();
+  }
 }, 100);
 
 clockTimer = setInterval(() => {
@@ -53,7 +57,6 @@ function drawLayout() {
   writeLine(titleRow, "Console 局部刷新 demo");
   writeLine(helpRow, "Ctrl+C 退出");
   writeLine(textLabelRow, "区域 A: 多行文字，0.1 秒出 1 字");
-  writeLine(clockLabelRow, "区域 B: 当前时间，每秒更新");
 }
 
 function drawTextFrame(index: number) {
@@ -62,6 +65,8 @@ function drawTextFrame(index: number) {
   for (let offset = 0; offset < textHeight; offset += 1) {
     writeLine(textTop + offset, `  ${lines[offset]}`);
   }
+
+  return syncClockPosition(lines);
 }
 
 function drawClock() {
@@ -70,6 +75,7 @@ function drawClock() {
     hour12: false,
   });
 
+  writeLine(clockLabelRow, "区域 B: 当前时间，每秒更新");
   writeLine(clockTop, `  ${timeText}`);
   writeLine(clockTop + 1, "  仅这一小块按秒重绘");
 }
@@ -114,6 +120,40 @@ function buildFrames(lines: string[]): string[][] {
   return frames;
 }
 
+function syncClockPosition(lines: string[]): boolean {
+  const nextClockLabelRow = textTop + getVisibleLineCount(lines);
+  const nextClockTop = nextClockLabelRow + 1;
+
+  if (nextClockLabelRow === clockLabelRow) {
+    return false;
+  }
+
+  clearClockSection();
+  clockLabelRow = nextClockLabelRow;
+  clockTop = nextClockTop;
+  return true;
+}
+
+function getVisibleLineCount(lines: string[]): number {
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    if (lines[i].trimEnd() !== "") {
+      return i + 1;
+    }
+  }
+
+  return 1;
+}
+
+function clearClockSection() {
+  if (clockLabelRow < 0) {
+    return;
+  }
+
+  writeLine(clockLabelRow, "");
+  writeLine(clockTop, "");
+  writeLine(clockTop + 1, "");
+}
+
 function shutdown() {
   if (textTimer) {
     clearInterval(textTimer);
@@ -123,6 +163,7 @@ function shutdown() {
     clearInterval(clockTimer);
   }
 
+  clearClockSection();
   writeLine(clockTop + 3, "");
   readline.cursorTo(process.stdout, 0, clockTop + 3);
   process.stdout.write("\x1b[?25h");
