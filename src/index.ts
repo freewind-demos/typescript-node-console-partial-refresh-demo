@@ -126,6 +126,7 @@ function shutdown(): void {
     clearInterval(clockTimer);
   }
 
+  // 退出时多画一个空行
   // 把 shell 提示符放到当前内容下方一行。
   const exitRowIndex = currentLines.length + 1;
   // 先保证目标行是空的。
