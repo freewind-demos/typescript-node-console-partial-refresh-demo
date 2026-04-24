@@ -174,7 +174,7 @@ function getClockLayout(
 当前实现拆成两处：
 
 - `src/index.ts`：demo 专属 state、布局、渲染、退出流程
-- `src/utils/*.ts`：纯小 fn 放 `utils/`，且一文件一 fn；共享 type 单独放 `src/utils/clock-layout.ts`
+- `src/utils/*.ts`：只放与业务无关、可跨项目复用的纯 fn；当前仅保留 `wrapByWidth`、`buildFrames`
 
 这样文档不再复制整份源码，避免示例和真实实现漂移。
 
