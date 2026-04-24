@@ -1,6 +1,4 @@
 import readline from "node:readline";
-import { buildFrames } from "./utils/build-frames.js";
-import { wrapByWidth } from "./utils/wrap-by-width.js";
 
 // 预置的长句。
 // A 区会把它按固定宽度拆成多行，再做“逐字出现”的动画。
@@ -17,9 +15,9 @@ const separatorLine = "------------------------------";
 // - 第 0 帧：一个字都不显示
 // - 第 1 帧：显示 1 个字
 // - 第 N 帧：显示前 N 个字
-const textLines = wrapByWidth(sentence, textWidth);
-const textHeight = textLines.length;
-const textFrames = buildFrames(textLines, textWidth, textHeight);
+const textAnimation = buildTextAnimation(sentence, textWidth);
+const textHeight = textAnimation.lineCount;
+const textFrames = textAnimation.frames;
 
 // 终端布局基准坐标。
 // 采用固定行号 + 局部重绘，避免整屏刷新导致闪烁。
@@ -139,6 +137,28 @@ function drawClock() {
   // 分隔线、B 标题、B 内容一起视为 B 区。
   // 这样位置变化后，只要重画一次 B 区，界面就能恢复稳定。
   renderClockSection(writeLine, clockLayout, separatorLine, timeText);
+}
+
+function buildTextAnimation(input: string, lineWidth: number) {
+  // 这一段总是成对出现：先按宽度分行，再生成逐字动画帧。
+  // 合在一起更接近调用点，也少一次文件跳转。
+  const chars = [...input];
+  const lineCount = Math.max(1, Math.ceil(chars.length / lineWidth));
+  const frames = new Array(chars.length + 1).fill("").map((_, count) => {
+    const visibleChars = chars.slice(0, count);
+
+    return new Array(lineCount).fill("").map((_, index) =>
+      visibleChars
+        .slice(index * lineWidth, (index + 1) * lineWidth)
+        .join("")
+        .padEnd(lineWidth, " "),
+    );
+  });
+
+  return {
+    lineCount,
+    frames,
+  };
 }
 
 function getVisibleLineCount(lines: string[]): number {

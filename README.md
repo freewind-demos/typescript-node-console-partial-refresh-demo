@@ -67,42 +67,18 @@ function writeLine(row: number, content: string) {
 
 ### 第二部分：把长句拆成多行
 
-为了让 A 区能按多行显示，先把一句中文按固定宽度切成多行。
+为了让 A 区能按多行显示，并且按逐字动画播放，直接在一处完成“分行 + 生成帧”。
 
 代码：
 
 ```ts
-function wrapByWidth(
+function buildTextAnimation(
   input: string,
-  width: number,
-): string[] {
-  const chars = [...input];
-  return new Array(Math.ceil(chars.length / width))
-    .fill("")
-    .map((_, index) => chars.slice(index * width, (index + 1) * width).join(""));
-}
-```
-
-这段代码的作用：
-
-- `[...input]`：按字符拆分字符串
-- 每 `width` 个字符切成一行
-- 返回一个字符串数组，后面可直接按行渲染
-
-### 第三部分：预生成逐字动画帧
-
-A 区不是运行时临时拼字符串，而是先生成所有帧。
-
-代码：
-
-```ts
-function buildFrames(
-  lines: string[],
   lineWidth: number,
-  lineCount: number,
-): string[][] {
-  const chars = [...lines.join("")];
-  return new Array(chars.length + 1).fill("").map((_, count) => {
+) {
+  const chars = [...input];
+  const lineCount = Math.max(1, Math.ceil(chars.length / lineWidth));
+  const frames = new Array(chars.length + 1).fill("").map((_, count) => {
     const visibleChars = chars.slice(0, count);
 
     return new Array(lineCount).fill("").map((_, index) =>
@@ -112,12 +88,14 @@ function buildFrames(
         .padEnd(lineWidth, " "),
     );
   });
+
+  return { lineCount, frames };
 }
 ```
 
 这段代码的作用：
 
-- 把所有行重新拼成一个完整字符串
+- 先按固定宽度决定一共几行
 - 从 `0` 个字开始，逐步增加到全部字符
 - 每一步都重新切回多行结构
 - `padEnd` 用空格补齐，避免旧字符残留
@@ -164,7 +142,7 @@ function getClockLayout(
 当前实现拆成两处：
 
 - `src/index.ts`：demo 专属 state、布局、渲染、退出流程
-- `src/utils/*.ts`：只放与业务无关、可跨项目复用的纯 fn；当前仅保留 `wrapByWidth`、`buildFrames`
+- 文本动画准备逻辑已收回 `src/index.ts`，因为它们总是成对出现，拆开反而增加理解成本
 
 这样文档不再复制整份源码，避免示例和真实实现漂移。
 
